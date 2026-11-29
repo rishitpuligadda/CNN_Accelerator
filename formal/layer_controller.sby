@@ -1,0 +1,32 @@
+# Formal verification of rtl/layer_controller.v (properties in fv_layer_controller.sv):   sby -f layer_controller.sby   (or ./run_all.sh)
+#   prove: every property, for every input sequence and any number of cycles (IC3/PDR, unbounded)
+#   bmc:   the same up to 12 clock cycles (finds the shortest counterexample quickly)
+#   cover: a trace where a large-filter layer loads its second weight group in place and finishes
+# A failing property leaves its counterexample in layer_controller_<task>/engine_0/trace*.vcd (open it in GTKWave).
+[tasks]
+prove
+bmc
+cover
+
+[options]
+multiclock on
+prove: aigsmt z3
+prove: mode prove
+bmc: mode bmc
+bmc: depth 24
+cover: mode cover
+cover: depth 90
+
+[engines]
+prove: abc pdr
+bmc: smtbmc z3
+cover: smtbmc z3
+
+[script]
+read -formal -D SYNTHESIS -D FORMAL layer_controller.v
+read -formal fv_layer_controller.sv
+prep -top fv_layer_controller
+
+[files]
+../rtl/layer_controller.v
+fv_layer_controller.sv

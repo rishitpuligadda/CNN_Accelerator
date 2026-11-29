@@ -1,0 +1,32 @@
+# Formal verification of rtl/writeback.v (properties in fv_writeback.sv):   sby -f writeback.sby   (or ./run_all.sh)
+#   prove: every property, for every input sequence and any number of cycles (IC3/PDR, unbounded)
+#   bmc:   the same up to 12 clock cycles (finds the shortest counterexample quickly)
+#   cover: a trace where a 3-block write-back completes
+# A failing property leaves its counterexample in writeback_<task>/engine_0/trace*.vcd (open it in GTKWave).
+[tasks]
+prove
+bmc
+cover
+
+[options]
+multiclock on
+prove: aigsmt z3
+prove: mode prove
+bmc: mode bmc
+bmc: depth 24
+cover: mode cover
+cover: depth 64
+
+[engines]
+prove: abc pdr
+bmc: smtbmc z3
+cover: smtbmc z3
+
+[script]
+read -formal -D SYNTHESIS writeback.v
+read -formal fv_writeback.sv
+prep -top fv_writeback
+
+[files]
+../rtl/writeback.v
+fv_writeback.sv
