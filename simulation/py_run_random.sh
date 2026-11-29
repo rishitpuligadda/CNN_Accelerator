@@ -1,9 +1,9 @@
 #!/bin/bash
 # Random networks (python/random_net.py): random shapes and weights, compiled like a trained model, run on the RTL
-# and checked layer by layer against the golden model. Seeds 0-9 are fixed networks that cover bands (maps larger
+# and checked layer by layer against the golden model. Seeds 0-10 are fixed networks that cover bands (maps larger
 # than a feature buffer), 11x11 kernels, padding, strides and pooling; other seeds are random.
-#   ./py_run_random.sh [seeds, default "0 1 2 3 4 5 6 7 8 9"] [macro]
-SEEDS="${1:-0 1 2 3 4 5 6 7 8 9}"
+#   ./py_run_random.sh [seeds, default "0 1 2 3 4 5 6 7 8 9 10"] [macro]
+SEEDS="${1:-0 1 2 3 4 5 6 7 8 9 10}"
 shift
 mkdir -p model
 fail=0

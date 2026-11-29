@@ -13,6 +13,9 @@ module tb_dma;
 	reg  [SAW:0]   nwords;
 	reg  [EAW-1:0] ext_stride;
 	reg  [7:0]     nblk;
+	reg            lim_on;
+	reg  [SAW:0]   limit;
+	integer        over;               // requests issued beyond the limit
 	wire           busy, done;
 	wire           rd_req_valid, rd_req_ready, rd_resp_valid, rd_resp_ready;
 	wire [EAW-1:0] rd_req_addr;
@@ -37,7 +40,7 @@ module tb_dma;
 	reg            rdy_r;
 
 	integer        errors, checks, writes, dones, accepted, reqs, resps;
-	integer        a, n, lat, rb_err, cyc;
+	integer        a, n, lat, rb_err, cyc, lim_r0;
 	reg            trace, quiet, exact;
 
 	wire           req_fire  = rd_req_valid && rd_req_ready;
@@ -46,6 +49,7 @@ module tb_dma;
 	dma #(.EAW(EAW), .SAW(SAW)) dut (
 		.clk(clk), .rst_n(rst_n),
 		.start(start), .ext_base(ext_base), .ext_stride(ext_stride), .sram_base(sram_base), .nwords(nwords), .nblk(nblk),
+		.lim_on(lim_on), .limit(limit),
 		.busy(busy), .done(done),
 		.rd_req_valid(rd_req_valid), .rd_req_ready(rd_req_ready), .rd_req_addr(rd_req_addr),
 		.rd_resp_valid(rd_resp_valid), .rd_resp_data(rd_resp_data), .rd_resp_ready(rd_resp_ready),
@@ -69,6 +73,7 @@ module tb_dma;
 		cyc   <= cyc + 1;
 		rdy_r <= ({$random} % 100) < rdy_pct;
 
+		if (req_fire && lim_on && reqs - lim_r0 >= limit) over <= over + 1;
 		if (req_fire) begin
 			q_addr[q_tail] <= rd_req_addr;
 			q_due[q_tail]  <= cyc + lat_min + ({$random} % (lat_max - lat_min + 1));
@@ -252,6 +257,7 @@ module tb_dma;
 		q_head = 0; q_tail = 0; q_count = 0;
 		lat_min = 1; lat_max = 1; rdy_pct = 100; rdy_r = 1'b1;
 		start = 1'b0; ext_base = 0; sram_base = 0; nwords = 0; ext_stride = 0; nblk = 8'd1;
+		lim_on = 1'b0; limit = 0; over = 0;
 		rb_en0 = 1'b0; rb_en1 = 1'b0; rb_addr0 = 0; rb_addr1 = 0;
 		for (a = 0; a < EWORDS; a = a + 1) ext_mem[a] = $random;
 		for (a = 0; a < QD; a = a + 1) begin
@@ -364,10 +370,44 @@ module tb_dma;
 			run2d({$random} % 20000, 1 + {$random} % 1500, 1 + {$random} % 40, {$random} % 400, 1 + {$random} % 28);
 		readback;
 
+		$display("");
+		$display("9) Requests held back by a limit that rises over time (the in-place weight load: the DMA may only");
+		$display("   request word i after the feeder has read it), with a fast and a slow source:");
+		for (n = 0; n < 4; n = n + 1) begin
+			source(1, (n % 2 == 0) ? 1 : 6, (n % 2 == 0) ? 100 : 70);
+			@(negedge clk);
+			lim_r0     = reqs;
+			lim_on     = 1'b1;
+			limit      = 4;
+			start      = 1'b1;
+			ext_base   = EAW'(30000 + n * 700);
+			sram_base  = 11'(n * 300);
+			nwords     = 12'(200 + n * 30);
+			@(negedge clk);
+			start = 1'b0;
+			lat = 0;
+			while (!done) begin
+				@(negedge clk);
+				lat = lat + 1;
+				if (({$random} % 3) != 0 && limit < nwords) limit = limit + 1;     // the feeder moves on
+				if (lat > 20000) $fatal(1, "limited transfer never finished");
+			end
+			lim_on = 1'b0;
+			for (a = 0; a < 200 + n * 30; a = a + 1) model[n * 300 + a] = ext_mem[30000 + n * 700 + a];
+			accepted = accepted + 1;
+			$display("  %0d words behind a rising limit: done after %0d cycles, %0d requests beyond the limit", 200 + n * 30, lat, over);
+		end
+		checks = checks + 1;
+		if (over != 0) begin
+			errors = errors + 1;
+			$display("FAIL: %0d requests were issued beyond the limit", over);
+		end
+		readback;
+
 		repeat (3) @(negedge clk);
 		checks = checks + 2;
 		$display("");
-		$display("9) Totals: %0d done pulses for %0d accepted transfers; %0d requests, %0d responses, %0d SRAM writes",
+		$display("10) Totals: %0d done pulses for %0d accepted transfers; %0d requests, %0d responses, %0d SRAM writes",
 		         dones, accepted, reqs, resps, writes);
 		if (dones != accepted) begin
 			errors = errors + 1;

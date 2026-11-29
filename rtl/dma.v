@@ -1,6 +1,8 @@
 // Reads from external memory into an on-chip buffer: nblk blocks of nwords words each; block k starts at
 // ext_base + k * ext_stride, and the blocks land one after another in the buffer from sram_base on.
-// (nblk = 1: one contiguous copy, as for weights.) Requests are issued as fast as the memory accepts them;
+// (nblk = 1: one contiguous copy, as for weights.) Requests are issued as fast as the memory accepts them -
+// or, with lim_on, only while fewer than limit words have been requested (the controller uses this to load the
+// next weight group into the buffer behind the feeder, which is still reading the current one);
 // done pulses once the last response has been written.
 module dma #(
 	parameter EAW = 24,
@@ -14,6 +16,8 @@ module dma #(
 	input      [SAW-1:0] sram_base,
 	input      [SAW:0]   nwords,
 	input      [7:0]     nblk,
+	input                lim_on,
+	input      [SAW:0]   limit,
 	output reg           busy,
 	output reg           done,
 	output               rd_req_valid,
@@ -32,10 +36,11 @@ module dma #(
 	reg            req_fin;               // every request issued
 	reg  [SAW+8:0] pend;                  // requests issued but not answered yet
 	reg  [SAW-1:0] wr_ptr;
+	reg  [SAW:0]   req_cnt;               // words requested so far (for the limit)
 	reg            last_q;
 	wire           req_fire, resp_fire;
 
-	assign rd_req_valid  = busy && !req_fin;
+	assign rd_req_valid  = busy && !req_fin && (!lim_on || req_cnt < limit);
 	assign rd_req_addr   = req_ptr;
 	assign rd_resp_ready = busy;
 
@@ -62,6 +67,7 @@ module dma #(
 			req_fin  <= 1'b0;
 			pend     <= {(SAW+9){1'b0}};
 			wr_ptr   <= {SAW{1'b0}};
+			req_cnt  <= {(SAW+1){1'b0}};
 		end
 		else begin
 			done    <= last_q;
@@ -84,9 +90,11 @@ module dma #(
 					req_fin  <= 1'b0;
 					pend     <= {(SAW+9){1'b0}};
 					wr_ptr   <= sram_base;
+					req_cnt  <= {(SAW+1){1'b0}};
 				end
 			end
 			else begin
+				if (req_fire) req_cnt <= req_cnt + 1'b1;
 				if (req_fire) begin
 					if (!blk_end) begin
 						req_ptr  <= req_ptr + 1'b1;

@@ -79,6 +79,8 @@ module accel_top #(
 	wire [ADDR-1:0]         dma_sram_base;
 	wire [ADDR:0]           dma_nwords;
 	wire [7:0]              dma_nblk;
+	wire                    dma_lim_on;
+	wire [ADDR:0]           dma_limit;
 	wire                    dma_wr_en;
 	wire [ADDR-1:0]         dma_wr_addr;
 	wire [31:0]             dma_wr_data;
@@ -193,9 +195,10 @@ module accel_top #(
 		.tile_addr0(c_tile_addr0), .row_step(c_row_step),
 		.out_base(c_out_base), .out_rp_w(c_out_rp_w), .out_ch_pitch(c_out_ch_pitch),
 		.dma_start(dma_start), .dma_ext_base(dma_ext_base), .dma_ext_stride(dma_ext_stride),
-		.dma_sram_base(dma_sram_base), .dma_nwords(dma_nwords), .dma_nblk(dma_nblk), .dma_done(dma_done),
+		.dma_sram_base(dma_sram_base), .dma_nwords(dma_nwords), .dma_nblk(dma_nblk),
+		.dma_lim_on(dma_lim_on), .dma_limit(dma_limit), .dma_done(dma_done),
 		.feed_start(feed_start), .wgt_base(wgt_base), .tile_addr(tile_addr), .y0(y0), .x0(x0),
-		.lane_on(lane_on), .act_busy(act_busy),
+		.lane_on(lane_on), .act_busy(act_busy), .wgt_rd(wgt_mem_en),
 		.desc_push(desc_push), .desc_addr(desc_addr), .desc_cols(desc_cols), .desc_full(desc_full),
 		.desc_row(desc_row), .desc_col(desc_col), .desc_chan(desc_chan),
 		.pkt_pop(pkt_pop), .pkt_last(pkt_last && pkt_pop),
@@ -205,7 +208,7 @@ module accel_top #(
 	dma #(.EAW(EAW), .SAW(ADDR)) u_dma (
 		.clk(clk), .rst_n(rst_s),
 		.start(dma_start), .ext_base(dma_ext_base), .ext_stride(dma_ext_stride), .sram_base(dma_sram_base),
-		.nwords(dma_nwords), .nblk(dma_nblk),
+		.nwords(dma_nwords), .nblk(dma_nblk), .lim_on(dma_lim_on), .limit(dma_limit),
 		.busy(unused_dma_busy), .done(dma_done),
 		.rd_req_valid(dma_rd_valid), .rd_req_ready(rd_req_ready && !seq_mem), .rd_req_addr(dma_rd_addr),
 		.rd_resp_valid(rd_resp_valid && !seq_mem), .rd_resp_data(rd_resp_data), .rd_resp_ready(dma_rd_resp_ready),
@@ -369,8 +372,11 @@ module accel_top #(
 		if (settle == 4'd8) begin
 			if (act_valid !== wgt_valid)
 				$display("ASSERT %m t=%0t: activation and weight valid differ", $time);
-			if (!img_phase && dma_wr_en && wgt_mem_en && dma_wr_addr[9] == wgt_mem_addr[9])
+			if (!img_phase && dma_wr_en && wgt_mem_en && dma_wr_addr[9] == wgt_mem_addr[9] && !u_ctrl.lp)
 				$display("ASSERT %m t=%0t: DMA writes the weight half the feeder is reading", $time);
+			// in-place loading: a weight word may be overwritten only after the feeder has read it in this pass
+			if (!img_phase && dma_wr_en && u_ctrl.lp && {2'b00, dma_wr_addr[9:0]} >= {1'b0, u_ctrl.rd_n} + 12'd4)
+				$display("ASSERT %m t=%0t: DMA overwrites weight word %0d before the feeder read it", $time, dma_wr_addr[9:0]);
 			if (bias_rd && wgt_mem_en)
 				$display("ASSERT %m t=%0t: bias load and weight feeder use the weight RAM read port together", $time);
 			if (img_phase && act_mem_en)
