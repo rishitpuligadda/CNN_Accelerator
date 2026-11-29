@@ -3,7 +3,7 @@ tb_model.v exactly like a trained model, so check_results.py compares every laye
 
     python3 random_net.py <seed> [output_dir] [n_images]        (default ../simulation/model, 3 images)
 
-Seeds 0..9 are fixed networks that cover the features in turn (maps much larger than a feature buffer, split
+Seeds 0..10 are fixed networks that cover the features in turn (maps much larger than a feature buffer, split
 into bands; 11x11 kernels; padding up to 5; strides 1-4; pooling; FC + softmax); other seeds pick everything
 at random. The images are random too, so only "chip == golden model" means anything here, not accuracy.
 """
@@ -49,6 +49,11 @@ FIXED = {
                       L("fc", 16, 10, 6, relu=False, softmax=True)]),
     # a wide map (255 columns) with pooling: many narrow bands
     9: ((2, 40, 255), [L("conv", 2, 4, 3, pad=1), L("conv", 4, 4, 3, stride=2, pad=1, pool=True)]),
+    # the shape of train_cifar_big.py: six banded layers, filters with up to 864 weights (loaded in place)
+    10: ((3, 32, 32), [L("conv", 3, 32, 3, pad=1), L("conv", 32, 32, 3, pad=1, pool=True),
+                       L("conv", 32, 64, 3, pad=1), L("conv", 64, 64, 3, pad=1, pool=True),
+                       L("conv", 64, 96, 3, pad=1), L("conv", 96, 96, 3, pad=1, pool=True),
+                       L("conv", 96, 64, 3), L("fc", 64, 128, 2), L("fc", 128, 10, 1, relu=False, softmax=True)]),
 }
 
 
