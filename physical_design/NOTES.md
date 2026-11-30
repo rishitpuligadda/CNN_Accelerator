@@ -15,6 +15,7 @@ cd physical_design
 - Detailed routing uses `DRT_THREADS` threads (default 2).
 - A stopped run can be resumed from any step, keeping everything before it:
   `WATCHDOG_MB=500 ./run_pd.sh run1 10 OpenROAD.DetailedRouting`.
+- The reports worth keeping from a run (timing, LVS, DRC, antenna, IR drop, metrics, layout picture) go to `reports/<tag>/` with `./collect_reports.sh <tag>`; run1's are in `reports/run1/`.
 - Per-block timing without place and route (minutes): `block_sta/run_block_sta.sh [period]`.
 - How busy the array and the vector unit are, per layer: `cd simulation && PROFILE=1 ./run_model.sh`.
 

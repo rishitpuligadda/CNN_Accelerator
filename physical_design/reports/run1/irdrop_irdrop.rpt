@@ -1,0 +1,26 @@
++ analyze_power_grid -net vccd1 -voltage_file /foss/designs/CNN_Accelerator/physical_design/runs/run1/59-openroad-irdropreport/net-vccd1.csv
+[INFO PSM-0040] All shapes on net vccd1 are connected.
+########## IR report #################
+Net              : vccd1
+Corner           : nom_tt_025C_1v80
+Total power      : 1.68e-01 W
+Supply voltage   : 1.80e+00 V
+Worstcase voltage: 1.80e+00 V
+Average voltage  : 1.80e+00 V
+Average IR drop  : 6.82e-05 V
+Worstcase IR drop: 1.65e-03 V
+Percentage drop  : 0.09 %
+######################################
++ analyze_power_grid -net vssd1 -voltage_file /foss/designs/CNN_Accelerator/physical_design/runs/run1/59-openroad-irdropreport/net-vssd1.csv
+[INFO PSM-0040] All shapes on net vssd1 are connected.
+########## IR report #################
+Net              : vssd1
+Corner           : nom_tt_025C_1v80
+Total power      : 1.68e-01 W
+Supply voltage   : 0.00e+00 V
+Worstcase voltage: 4.28e-03 V
+Average voltage  : 8.45e-05 V
+Average IR drop  : 8.45e-05 V
+Worstcase IR drop: 4.28e-03 V
+Percentage drop  : 0.24 %
+######################################
